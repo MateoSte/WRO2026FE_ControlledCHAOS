@@ -259,7 +259,7 @@ bool fail(const char *why) {
 //  TORANJ KAMERE (SER0046 270 st. + analogna povratna veza)
 //  NAPOMENA: includes.ino definira TOWER_CENTER dvaput (135 pa 81) - vrijedi
 //  zadnja (81). Ovdje se zato koristi TOWER_FWD_DEG = 135, a povratna veza se
-//  racuna oko 135 st. jer je TOWER_MV_CENTER izmjeren na 135 st.
+//  racuna oko 135 st. jer je TOWER_MV_CENTER izmjeren na 135 s.
 // =====================================================================
 void towerWriteDeg(int deg) {
   deg = constrain(deg, 0, TOWER_MAX_DEG);

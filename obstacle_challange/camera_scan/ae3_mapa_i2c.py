@@ -71,6 +71,18 @@ KUTOVI = [35, 80, 125]                       # kutovi tornja od "ravno naprijed"
 SMIRIVANJE_MS = 800                          # ms čekanja prije snimke (ESP32 već čeka servo, ovo smiruje sliku i ekspoziciju)
 ZAKLJUCAJ_BALANS = True                      # True = nakon pokretanja zaključaj balans bijele
 ZAKLJUCAJ_EKSPOZICIJU = False                # True = zaključaj i ekspoziciju
+ZAKLJUCAJ_NA_SKENU = True                    # True = lock white balance (and exposure) when the ESP32 STARTS A SCAN:
+                                             # the robot is already in the parking lot and the camera looks ahead,
+                                             # the same situation as when the ROIs were calibrated from the IDE.
+                                             # False = lock right after power-up (old behaviour; the scene at
+                                             # power-up can be anything - a hand, the table, a different light).
+
+# --- Diagnostics for runs WITHOUT the OpenMV IDE (camera powered by the robot) ---
+SPREMI_DNEVNIK = True                        # True = save every measured view as sken_<dir>_kut<i>.jpg (with the
+                                             # ROI boxes drawn; overwritten on every scan) and append one line per
+                                             # event to sken_log.txt on the camera drive. "BOOT" lines show restarts.
+                                             # Read the files over USB afterwards. Do not open the camera drive on
+                                             # the PC while a scan runs (two writers can corrupt the file system).
 
 PRAG_CRVENA  = (11, 28, 55, 5, -5, 41)       # crveni stup (LAB)
 PRAG_ZELENA  = (15, 85, -70, -15, -10, 60)   # zeleni stup
@@ -236,12 +248,23 @@ def init_kamera():                           # postavi kameru; vraća širinu i 
     return img.width(), img.height()
 
 
+def dnevnik(tekst):                          # diagnostics: append one line to sken_log.txt (time since boot first)
+    if not SPREMI_DNEVNIK:
+        return
+    try:
+        with open("sken_log.txt", "a") as f:
+            f.write("%8d ms  %s\n" % (time.ticks_ms(), tekst))
+    except Exception as e:
+        print("UPOZORENJE: dnevnik se ne moze zapisati:", e)
+
+
 def zakljucaj():                             # zaključaj balans bijele (i po želji ekspoziciju)
     if ZAKLJUCAJ_BALANS:
         try:
             g = csi0.rgb_gain_db()
             csi0.auto_whitebal(False, rgb_gain_db=g)
             print("Balans bijele zakljucan:", g)
+            dnevnik("WB locked, rgb gain dB %s" % (g,))
         except Exception as e:
             print("UPOZORENJE: balans se ne moze zakljucati:", e)
     if ZAKLJUCAJ_EKSPOZICIJU:
@@ -250,8 +273,22 @@ def zakljucaj():                             # zaključaj balans bijele (i po ž
             csi0.auto_gain(False, gain_db=gdb)
             csi0.auto_exposure(False, exposure_us=exp)
             print("Ekspozicija zakljucana: %d us, %.1f dB" % (exp, gdb))
+            dnevnik("exposure locked, %d us, %.1f dB" % (exp, gdb))
         except Exception as e:
             print("UPOZORENJE: ekspozicija se ne moze zakljucati:", e)
+
+
+def ponovno_zakljucaj():                     # scan start: 1 s of automatic white balance / exposure on the
+    try:                                     # current view (parking lot, camera looking ahead), then lock again
+        if ZAKLJUCAJ_BALANS:
+            csi0.auto_whitebal(True)
+        if ZAKLJUCAJ_EKSPOZICIJU:
+            csi0.auto_gain(True)
+            csi0.auto_exposure(True)
+    except Exception as e:
+        print("UPOZORENJE: automatski balans se ne moze ukljuciti:", e)
+    csi0.snapshot(time=1000)
+    zakljucaj()
 
 
 def snimi():                                 # pričekaj smirivanje i vrati jednu sliku za analizu
@@ -430,6 +467,7 @@ def slozi_i_objavi(mem, smjer, ocitanja):    # složi mapu, ispiši je i upiši 
     ispisi_rezultat(smjer, mapa, odluka, nova, napomene)
     upisi_mapu(mem, R_SIROVA, mapa)
     upisi_mapu(mem, R_MAPA, nova)
+    dnevnik("MAP %s  raw %s  rule %s" % (smjer, "".join(mapa), "".join(nova)))
     mem[R_ZASTAVICE] = (1 if nova != mapa else 0) | (2 if "?" in nova else 0)
     return ST_MAPA
 
@@ -446,6 +484,9 @@ def obradi_naredbu(mem, seq, ocitanja, sirina, visina):   # jedna naredba ESP32;
         if naredba == N_PONISTI:             # nov sken od početka
             ocitanja.clear()
             print(">>> ESP32: ponisti sken")
+            dnevnik("SCAN start %s" % smjer)
+            if ZAKLJUCAJ_NA_SKENU:           # lock colours now, in the parking lot (takes ~1.2 s)
+                ponovno_zakljucaj()
             status = ST_CEKA
         elif naredba == N_SNIMI:
             if kut >= len(KUTOVI):
@@ -460,6 +501,16 @@ def obradi_naredbu(mem, seq, ocitanja, sirina, visina):   # jedna naredba ESP32;
             crtaj_tekst(img, 10, 10, "MJERENJE %s kut %d" % (smjer, kut), BIJELA, 3)
             osvjezi_ide(img)
             print("    kut %d: %s" % (kut, " ".join("L%d=%s" % (l, m[0]) for (l, m) in mjerenja) or "nema ROI-ja"))
+            if SPREMI_DNEVNIK:               # the measured image with ROI boxes, to compare with the IDE view
+                try:
+                    img.save("sken_%s_kut%d.jpg" % (smjer, kut))
+                except Exception as e:
+                    print("UPOZORENJE: slika se ne moze spremiti:", e)
+                try:
+                    eksp = "%d us %.1f dB" % (csi0.exposure_us(), csi0.gain_db())
+                except Exception:
+                    eksp = "?"
+                dnevnik("%s view %d: %s | exposure %s" % (smjer, kut, " ".join("L%d=%s/%d" % (l, m[0], m[1]) for (l, m) in mjerenja), eksp))
             mem[R_BROJ_ROI] = len(mjerenja)
             if kut == len(KUTOVI) - 1:       # zadnji kut -> mapa
                 status = slozi_i_objavi(mem, smjer, ocitanja)
@@ -511,7 +562,9 @@ import sys                                   # samo da znamo radimo li na kameri
 if sys.implementation.name == "micropython": # na kameri uvijek; na računalu (testovi funkcija) ne
     print("=== ae3_mapa_i2c v1.0 ===")
     sirina, visina = init_kamera()
-    zakljucaj()
+    dnevnik("BOOT")                          # several BOOT lines during one session = the camera restarted (power?)
+    if not ZAKLJUCAJ_NA_SKENU:
+        zakljucaj()
     if I2CTarget is None:
         print("GRESKA: firmware nema machine.I2CTarget - nadogradite firmware u OpenMV IDE-u")
         led("LED_RED", True)
