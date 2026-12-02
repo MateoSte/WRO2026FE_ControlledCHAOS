@@ -268,7 +268,7 @@ The illuminated rocker switch is the only power switch, and its lamp shows when 
 | ESP32-S3 (NULA DeepSleep) | C++         | Arduino IDE 2.x, Espressif ESP32 core 3.x, CH340 USB driver |
 | OpenMV AE3                | MicroPython | OpenMV IDE                                                  |
 
-All pin numbers and constants live in one file, `includes/includes.ino` (formerly ChaosPins.h), included by every sketch. Bench test sketches exist for each subsystem: `hello`, `battery`, `motor_test`, `servo_center`, `servo_``t``ower`, `i2c_scan` ,`butto``n` , `pref``light` and `OpenMV_camera_test`.
+All pin numbers and constants live in one file, `includes/includes.ino` (formerly ChaosPins.h), included by every sketch. Bench test sketches exist for each subsystem: `hello`, `battery`, `motor_test`, `servo_center`, `servo_tower`, `i2c_scan` ,`button` , `preflight` and `OpenMV_camera_test`.
 
 ### 7.2 Split of responsibilities
 
