@@ -40,8 +40,8 @@ const uint8_t MUX_ADDR = 0x70;
 // ---------------------------------------------------------------------
 #define PWMA            7     // brzina, PWM
 #define AIN1            5     // smjer
-#define AIN2            4     // smjer
-#define STBY           10     // HIGH = driver ukljucen
+#define AIN2            10     // smjer
+#define STBY           47     // HIGH = driver ukljucen
 
 #define MOTOR_PWM_FREQ  20000 // Hz (izvan cujnog podrucja)
 #define MOTOR_PWM_BITS  8     // 0-255
