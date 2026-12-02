@@ -8,7 +8,7 @@ using namespace pupdevices;
 using namespace tools;
 using namespace parameters;
 
-const int PIN_PWMA = 7, PIN_AIN1 = 4, PIN_AIN2 = 5, PIN_STBY = 10;
+const int PIN_PWMA = 7, PIN_AIN1 = 4, PIN_AIN2 = 10, PIN_STBY = 47;
 const int PIN_ENC_A = 13, PIN_ENC_B = 14;
 const int PIN_SRV_STEER = 11, PIN_SRV_TOWER = 12;
 const int PIN_BTN = 21;
