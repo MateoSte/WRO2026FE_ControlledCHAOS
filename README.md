@@ -8,6 +8,9 @@ This document specifies the hardware as built: mechanics, power, sensors, electr
 
 **Team C.H.A.O.S. Josipovac** (Udruga C.H.A.O.S., Osijek, Croatia): Mateo Štefanek, Leon Žlender, Ognjen Malinić; coach Krunoslav Štefanek.
 
+![We](https://github.com/MateoSte/WRO2026FE_ControlledCHAOS/blob/main/imgs/we.jpg?raw=true)
+![We](https://github.com/MateoSte/WRO2026FE_ControlledCHAOS/blob/main/imgs/we2.jpg?raw=true)
+
 ### Platform at a glance
 
 | Subsystem        | v2 solution                                                                              |
